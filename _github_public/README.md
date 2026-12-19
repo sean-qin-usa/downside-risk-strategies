@@ -1,18 +1,9 @@
-# Downside-Risk: Amortized Conditional-Quantile Forecasting
+# Estimating risk for a newly listed stock
 
-Research code and results for amortized (transfer) conditional-quantile estimation of
-financial downside risk, with Prof. Wenxin Jiang (Northwestern).
+A stock with 15 days of trading history has very few observations in its lower tail. I tested whether a model trained on other companies could give a better estimate of that stock's downside risk.
 
-## Key finding — amortization edge vs listing age
-A single cross-sectionally-trained ("amortized") quantile model, conditioned on characteristics,
-beats a name's own return history at every listing age — largest when the name is brand-new
-(~6.4% lower pinball at days 15-30) and still ahead (~2.6%) at maturity. Cold-start (<250 days,
-where GARCH cannot fit) is the regime where the amortized model is the only option.
-A naive age-weighted blend toward own-history does NOT help; the amortized model should be
-treated as a prior (Gibbs / partial-pooling), not shrunk toward the weaker own-empirical.
+On held-out CRSP stocks, the pooled forecast reduced pinball loss by about 6.4% between trading days 15 and 30 compared with the stock's own empirical quantile. For mature stocks the difference was about 2.6%. Gradually shifting more weight to the stock's own history as it aged didn't improve on the pooled estimate.
 
-## Contents
-- `code/` — neural IQN + amortized gradient-boosted quantile training and evaluation
-- `results/` — pinball-loss results by listing-age bucket and history length (held-out CRSP names)
+[Training and evaluation code](code) · [Results by listing age](results) · [Related research](../README.md)
 
-Trading applications are maintained separately and are not part of this repository.
+This study uses gradient boosting and implicit quantile networks. I worked on it with Prof. Wenxin Jiang at Northwestern University.
