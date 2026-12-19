@@ -1,28 +1,39 @@
-# Run the live paper pipeline on ai2 (always-on) — setup
+# Recording paper trades on a Linux host
 
-One-time, ~5 minutes. After this, data collection never depends on the Windows PC being awake.
+I used an always-on machine named `ai2` to collect prices while my workstation was asleep. The [runner](run_live_paper.sh) creates a Python environment, runs [signal generation](../live_signal.py) and [settles paper tickets](../settle_tickets.py). It never submits orders.
 
-## 1. Copy the files to ai2 (paste in Cygwin/Git Bash on this PC)
+## Copy the scripts
+
+From the repository root in Bash, replace `your-user@your-host` with the SSH destination for your machine. The runner expects the files under `~/gbc_live`.
+
 ```bash
-ssh steveqin@ai2 "mkdir -p ~/gbc_live/live_paper ~/gbc_live/forward_signals"
-cd "/c/Users/OWNER/Claude/Projects/GBC Project"
-scp live_paper/live_signal.py live_paper/settle_tickets.py steveqin@ai2:~/gbc_live/live_paper/
-scp live_paper/deploy_ai2/run_live_paper.sh steveqin@ai2:~/gbc_live/
-scp forward_signals/live_*.csv forward_signals/live_*_meta.json steveqin@ai2:~/gbc_live/forward_signals/ 2>/dev/null
-ssh steveqin@ai2 "chmod +x ~/gbc_live/run_live_paper.sh && ~/gbc_live/run_live_paper.sh && tail -5 ~/gbc_live/live_paper/live_paper_log.txt"
+host=your-user@your-host
+ssh "$host" 'mkdir -p ~/gbc_live/live_paper ~/gbc_live/forward_signals'
+scp live_paper/live_signal.py live_paper/settle_tickets.py "$host:gbc_live/live_paper/"
+scp live_paper/deploy_ai2/run_live_paper.sh "$host:gbc_live/"
 ```
-The last command does a live test run — you should see `DONE <date> books: ...` and `SETTLE DONE`.
-(Copying today's live_* files first prevents duplicate monthly tickets for July.)
 
-## 2. Schedule it (cron on ai2)
-First check ai2's timezone: `ssh steveqin@ai2 timedatectl | grep zone`
-- If **America/New_York**: `crontab -e` and add: `20 9 * * 1-5 ~/gbc_live/run_live_paper.sh`
-- If **UTC**: use `20 13 * * 1-5` (9:20 ET during daylight time; change to `20 14` when DST ends in November — or just set the box to NY time: `sudo timedatectl set-timezone America/New_York`).
+If you're moving an existing paper record, copy the latest ticket CSVs and metadata from your working directory before the first run. A fresh clone contains only part of that history. Starting without current tickets can create duplicate entries.
 
-## 3. Pull results to this PC (already automated)
-`fetch_live_from_ai2.bat` (in the GBC Project folder) pulls ai2's forward_signals + logs into the project folder so the Claude verification tasks can see them. Point the existing Windows job at it OR run it manually — the Windows job (`GBC_LivePaperCheck`) can keep running too: the scripts skip generation when the pulled logs already contain today's/this month's entry, and if ai2 is ever down the Windows job acts as backup generator.
+## Check the first run
 
-## Notes
-- Canonical data lives on ai2 once this is set up; the PC copy is a mirror.
-- Mac alternative: same scripts + `launchd`/cron work fine, but a laptop that sleeps has the same wake problem — ai2 is the right host.
-- Nothing here sends orders; tickets remain a paper record.
+```bash
+ssh "$host" 'chmod +x ~/gbc_live/run_live_paper.sh && ~/gbc_live/run_live_paper.sh'
+ssh "$host" 'tail -30 ~/gbc_live/live_paper/live_paper_log.txt'
+```
+
+Check both the signal and settlement messages. The runner prints `FIN_LIVE_PAPER` even if a Python command fails, so look for errors earlier in the log.
+
+## Schedule weekday runs
+
+The original collection time was 9:20 a.m. New York time. Check the remote host's timezone with `date` and use `crontab -e` there. This entry assumes the host uses New York time.
+
+```cron
+20 9 * * 1-5 $HOME/gbc_live/run_live_paper.sh
+```
+
+On a UTC host use 13:20 during U.S. daylight time and 14:20 during standard time. The optional [setup script](setup_remote.sh) replaces matching cron entries and immediately starts a run. Its fallback assumes 13:20, so check the timezone before using it.
+
+## Keep one copy authoritative
+
+The host's `forward_signals` folder and log are the primary record. The original Windows machine mirrored them with a local batch file. If you use a backup machine, sync the latest records before starting its generator.
