@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GBC Trading Strategies — Tables & Leverage</title>
 <style>
  body{font-family:Segoe UI,Arial,sans-serif;margin:24px auto;max-width:1080px;color:#1a1a1a;line-height:1.45}
@@ -11,13 +12,22 @@
  th{background:#f0f2f5} td:first-child,th:first-child{text-align:left}
  .pos{color:#0a7a2f}.neg{color:#c22}.note{font-size:12.5px;color:#555;background:#f7f7f7;padding:8px 12px;border-left:3px solid #bbb;margin:8px 0}
  .big{font-size:15px;font-weight:600}
+ body{font-family:system-ui,sans-serif;padding:0 18px 36px;line-height:1.6;color:#202b37}
+ h1{font-size:clamp(1.5rem,3.5vw,2rem);line-height:1.25;margin-bottom:.5rem}
+ h2{font-size:1.18rem;line-height:1.4;border:0;margin:32px 0 12px}
+ .note{font-size:.94rem;background:#f1f6f6;border-left:3px solid #367972;color:#304548;padding:12px 16px;margin:12px 0}
+ .chartbox{min-width:min(420px,100%)} .row{margin-top:16px}
+ table{font-variant-numeric:tabular-nums} th{background:#e9f1f2}
+ th,td{padding:7px 9px;border-color:#dce3e6} a{color:#155d67}
+ @media(max-width:760px){table{display:block;overflow-x:auto} .chartbox{flex:1 1 100%}}
 </style>
 </head>
 <body>
-<h1>GBC Trading Strategies — consolidated tables (as of 2026-07-21)</h1>
-<div class="note">All figures are backtest, net of modeled costs. "Mid" = orders posted at mid-quote; "bid" = worst-case crossing the full half-spread. 2021–25 was a kind regime for all short-vol — treat in-sample (2016–20) columns as the honest expectation. Research, not promises.</div>
+<h1>Options backtests through July 21, 2026</h1>
+<a href="STRATEGY_PNL_VOL_CHARTS.html">Compare returns and volatility over time</a>
+<div class="note">These simulations deduct modeled costs. “Mid” assumes a fill halfway between the bid and ask. “Bid” assumes selling at the displayed bid. The difference matters most for monthly stock options, where the Sharpe ratio falls from 2.38 to 0.51. The 2021–25 period was unusually favorable for selling volatility.</div>
 
-<h2>1 · Strategy roster</h2>
+<h2>Strategies and assumptions</h2>
 <table>
 <tr><th>Strategy</th><th>What it does</th><th>Sharpe</th><th>Capacity</th><th>Live paper-check</th></tr>
 <tr><td>Cross-asset ETF VRP</td><td>Sell δ−0.12 puts on QQQ/TLT/GLD/USO/UNG/FXE/HYG; sleeves ~uncorrelated (0.05)</td><td>2.33 (IS 2.30 / OOS 4.46)</td><td>$100M–$B</td><td>scheduled, 1st run Aug 1</td></tr>
@@ -28,24 +38,25 @@
 <tr><td>Skew harvest</td><td>Sell put + buy call</td><td>1.31 (bull-tilted)</td><td>mid</td><td>shelved</td></tr>
 </table>
 
-<h2>2 · Flagship equity book — yearly % (top-10% VRP, de-risk 0.5×)</h2>
+<h2>Annual returns for the top 10% of stocks by variance risk premium</h2>
+<p>The risk filter cuts exposure in half when it triggers.</p>
 <table id="t_flag"><tr><th>Year</th><th>Mid</th><th>Bid (conservative)</th></tr></table>
 <div class="note">CAGR 10.5% mid / 7.7% bid · every year positive · worst month −3.8% (Feb-2020). Unlevered, fully cash-secured.</div>
 
-<h2>3 · Cross-asset ETF book — WITH vs WITHOUT leverage</h2>
+<h2>How leverage changes the ETF results</h2>
 <div id="lev_summary"></div>
 <table id="t_x"><tr><th>Year</th><th>Unlevered (1× cash-secured)</th><th>Levered (10%-vol target)</th></tr></table>
 <div id="lev_stats"></div>
-<div class="note"><b>How the leverage works.</b> Fully cash-secured (1×), the combined book is extremely low-volatility — deep-OTM premium trickles in against reserved cash. The backtest scales positions so portfolio volatility = 10%/yr; because sleeves are near-uncorrelated, the diversified book's raw vol is tiny and the implied <b>gross notional is several × capital</b> (computed above from the actual series). Practically this means selling puts on notional ≈ L× your equity under portfolio margin. All headline numbers (CAGR 25.3%, DD −12.2%) are the levered series; the unlevered column is what the same trades earn with no margin. Crash risk scales with L — the −12% DD assumes 2016–25's worst; a deeper co-crash would exceed it linearly in L.</div>
+<div class="note">The cash-secured column assumes each position is fully backed by cash. The other column scales the same trades to target 10% annual volatility. The 25.3% compound annual return and 12.2% drawdown both use that larger exposure. The worst decline observed in 2016–25 places no ceiling on future losses.</div>
 
-<h2>4 · Weekly vs monthly — execution reality (top-10% VRP)</h2>
+<h2>Weekly and monthly trades at different fill prices</h2>
 <table>
 <tr><th></th><th>SR at mid</th><th>SR at bid</th><th>Worst month (bid)</th><th>Spread eats</th></tr>
 <tr><td>Weekly (5–15 DTE)</td><td>3.46</td><td class="pos">2.08</td><td>−1.4%</td><td>57% of gross</td></tr>
 <tr><td>Monthly (20–40 DTE)</td><td>2.38</td><td class="neg">0.51</td><td>−9.6%</td><td>82% of gross</td></tr>
 </table>
 
-<h2>5 · What failed (kept for honesty)</h2>
+<h2>Strategies that fell short in testing</h2>
 <table>
 <tr><th>Idea</th><th>Result</th></tr>
 <tr><td>VIX regime gate</td><td>RETRACTED — look-ahead; clean version has no edge</td></tr>
