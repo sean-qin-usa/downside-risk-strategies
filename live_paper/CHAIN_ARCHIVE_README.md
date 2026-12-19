@@ -1,59 +1,36 @@
-# Option-Chain Archive
+# Daily U.S. option-chain archive
 
-A daily research capture of the **full US options surface** — every optionable name, both
-rights, every strike, every listed expiry — stored so we can backtest *other* strategies later
-without needing the data to still be live. This is **separate from the live trading signal**:
-`live_signal.py` (the pre-registered top-100 VRP book) is unchanged and stays matched to the
-backtest. Nothing here sends orders.
+The archive keeps a snapshot of both puts and calls for each U.S. symbol with a listed chain. It records every available strike and expiration so a later study can use the quotes that were visible that day. [Paper signals](live_signal.py) run separately. The archive sends no orders.
 
-## Scope (decided 2026-07-27)
-- **Universe:** all optionable US symbols (NASDAQ Trader listings, probed for a live chain).
-- **Depth:** full chain — puts + calls, all strikes, all listed expiries.
-- **Retention:** keep everything, zstd-compressed. No auto-deletion.
-- **Storage:** primary = the **Box** mount at `%USERPROFILE%\Box\GBC_data\chain_archive`
-  (Box streams to its cloud, so it's the durable copy and keeps the near-full C: drive light).
-  Chosen 2026-07-27 because C: had only ~21 GB free and Google Drive for desktop wasn't mounted.
-  Override with env `CHAIN_ARCHIVE_ROOT` if the mount moves.
+## Capture a day
 
-## Components
-| File | Role |
-|------|------|
-| `archive_config.py` | Shared config: storage roots, Drive mirror path, scope, concurrency. |
-| `build_optionable_universe.py` | Weekly: pull NASDAQ Trader symbol directories, probe each for a listed option chain, cache the optionable set. Resumable. |
-| `chain_archive.py` | Daily: pull full chains for every optionable name, write zstd parquet partitioned by date. Resumable via a per-day `_done_tickers.txt` checkpoint. |
-| `../run_chain_archive.bat` | Host runner: installs deps, refreshes universe, runs the archive, mirrors to Drive with robocopy. |
-| `../setup_chain_archive_schedule.bat` | One-time: registers the weekday 17:30 Task Scheduler job. |
-| `read_chain_archive.py` | Example loader (pandas / DuckDB) for querying the archive. |
+Check the destination in [archive_config.py](archive_config.py) before the first run. The original Windows setup wrote to `%USERPROFILE%\Box\GBC_data\chain_archive`. Set `CHAIN_ARCHIVE_ROOT` to choose a different directory.
 
-## Storage layout
+From the project root, build the list of optionable symbols and then collect the chains.
+
+```bash
+python live_paper/build_optionable_universe.py --force
+python live_paper/chain_archive.py
 ```
-%USERPROFILE%\Box\GBC_data\chain_archive\
-  _universe\optionable_latest.csv           # current optionable ticker list
-  _universe\optionable_YYYY-MM-DD.csv       # dated snapshots
-  date=YYYY-MM-DD\part-00001.parquet ...    # that day's chains, sharded (200 names/part)
-  date=YYYY-MM-DD\_manifest.json            # counts, size, runtime
-  date=YYYY-MM-DD\_done_tickers.txt         # resume checkpoint
-```
-Partitioning by `date=` means DuckDB/pandas/Spark read it as a Hive-partitioned dataset.
 
-## Columns
-`asof, snapshot_ts, ticker, right (P/C), expiry, dte, strike, lastPrice, bid, ask,
-volume, openInterest, impliedVolatility, inTheMoney, lastTradeDate, spot`
+The [universe builder](build_optionable_universe.py) checks the NASDAQ Trader symbol list for available chains. The original schedule refreshed that list weekly and ran the [collector](chain_archive.py) at 5:30 p.m. on weekdays. The Windows scheduling and mirror batch files were local to the original host. For another machine, configure those jobs separately.
 
-## Storage & runtime expectations
-- Data source is **free yfinance delayed quotes** (same as the live signal). End-of-day OI is
-  the last value the vendor publishes; treat quotes as delayed, not tick-accurate.
-- All-optionable full-chain is large: order **~100–300 MB/day** compressed, **tens of GB/year**.
-  Watch the Drive quota; the archive is designed to keep everything, so budget disk accordingly.
-- The daily run can take a while (thousands of names x multiple expiries, throttled to
-  `MAX_WORKERS` threads). It's scheduled after the close and is fully resumable, so an
-  interrupted run continues where it left off on the next invocation.
+## Check a snapshot
 
-## First run
-1. `python live_paper\build_optionable_universe.py --force`  (build the optionable list)
-2. `python live_paper\chain_archive.py`  (capture today)
-3. Set `DRIVE_DIR` in `run_chain_archive.bat` to your local Drive path.
-4. `setup_chain_archive_schedule.bat`  (register the daily job)
+Open the manifest for the date you want, then use the [example reader](read_chain_archive.py) to load its Parquet files.
 
-Tune universe breadth / workers via env vars in `archive_config.py`
-(`CHAIN_ARCHIVE_ROOT`, `CHAIN_ARCHIVE_DRIVE`, `CHAIN_ARCHIVE_WORKERS`).
+| Path under the archive root | Contents |
+| --- | --- |
+| `_universe/optionable_latest.csv` | Most recent symbol list |
+| `_universe/optionable_YYYY-MM-DD.csv` | Historical membership |
+| `date=YYYY-MM-DD/part-*.parquet` | Compressed quotes grouped by date |
+| `date=YYYY-MM-DD/_manifest.json` | Counts, file sizes and elapsed time |
+| `date=YYYY-MM-DD/_done_tickers.txt` | Symbols already processed if the run stops |
+
+Each row identifies a contract by `ticker`, `right`, `expiry` and `strike`. Dates and timing fields include `asof`, `snapshot_ts`, `dte` and `lastTradeDate`. Quote fields include `lastPrice`, `bid`, `ask`, `volume`, `openInterest`, `impliedVolatility`, `inTheMoney` and `spot`.
+
+Quotes from yfinance can be delayed. The snapshot time records the collection, and open interest reflects the latest value published by the vendor.
+
+## Storage and retries
+
+Allow roughly 100–300 MB per day compressed. The collector keeps old partitions. A rerun uses the daily checkpoint to resume work. Set `CHAIN_ARCHIVE_WORKERS` to adjust concurrency and `CHAIN_ARCHIVE_DRIVE` for an optional mirror path.
