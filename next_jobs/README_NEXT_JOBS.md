@@ -1,21 +1,14 @@
-# next_jobs — queued compute jobs for the paper's registered next steps
-Created 2026-07-21. These implement §9 of the Jul 6–20 Jiang memo. The
-sandbox VM was unavailable, so none of these have been executed — they are
-written to run on the host (Bloomberg box) or ai2 (ssh steveqin@ai2),
-following the project convention: each job reads clearly-documented
-inputs, writes a single result JSON, and prints a summary table.
+# Proposed tests from the July research memo
 
-| Script | Registered next step | Input needed | Where to run |
-|---|---|---|---|
-| next_fz_scoring.py | Fissler–Ziegel joint (VaR,ES) scoring + DM across the FRTB battery | per-observation forecast export from frtb_bench.py (see header) | ai2 |
-| next_gibbs_loss_ablation.py | loss-in-the-exponent ablation (pinball / tail-pinball / CRPS / FZ) for the Gibbs posterior | GARCH-standardized residual panel CSV | ai2 or host |
-| next_indep_repair.py | credit/freight Christoffersen independence repair (breach-responsive tail) | per-date forecast/return series for IG OAS + Baltic Dry | host (Bloomberg) |
-| next_roughvol_leverage.py | leverage summary statistic to identify ρ in Heston/rough-vol SBC | patch for heston_sbc.py / roughvol_sbc.py on ai2 | ai2 (GPU) |
+These four jobs correspond to section 9 of the [July 20 memo](../docs/program/JIANG_MEMO_2026-07-20.md). When I prepared the queue on July 21, 2026, I hadn't run the scripts against the source data.
 
-WRDS items (2000–2024 CRSP for the 2008 stress window; OptionMetrics
-spreads) are data requests, not scripts — see DATA_NEEDS.md.
+Before running a job, compare the columns in your export with the assumptions in its `VERIFY BEFORE RUN` block. Each job is designed to write a JSON result and print a summary.
 
-IMPORTANT: every script has a "VERIFY BEFORE RUN" block at the top listing
-the assumptions about input file layout. Nothing in these files has been
-validated against the real data — check column names against your exports
-before queueing.
+| Test | Input | Original host |
+| --- | --- | --- |
+| [Score VaR and expected shortfall together](next_fz_scoring.py) | Per-observation forecasts from the FRTB benchmark | ai2 |
+| [Compare pinball, tail pinball, CRPS and FZ losses in the Gibbs posterior](next_gibbs_loss_ablation.py) | GARCH-standardized residuals in CSV format | ai2 or local host |
+| [Check whether consecutive breaches cluster in credit and freight](next_indep_repair.py) | Dated forecasts and returns for investment-grade spreads and the Baltic Dry Index | Bloomberg workstation |
+| [Test a leverage statistic for recovering correlation in volatility models](next_roughvol_leverage.py) | Heston and rough-volatility calibration code | ai2 with GPU |
+
+The [data requests](../docs/strategies/DATA_NEEDS.md) cover the 2000–2024 CRSP history for the stress tests and OptionMetrics spreads.
