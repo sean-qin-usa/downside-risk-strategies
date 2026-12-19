@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GBC Strategies — PnL & Volatility over time</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
@@ -9,21 +10,31 @@
  h1{font-size:21px} h2{font-size:16px;margin:30px 0 4px;border-bottom:2px solid #ddd;padding-bottom:3px}
  .row{display:flex;gap:18px;flex-wrap:wrap} .chartbox{flex:1;min-width:480px;height:300px;position:relative}
  .note{font-size:12.5px;color:#555;background:#f7f7f7;padding:7px 11px;border-left:3px solid #bbb;margin:6px 0}
+ body{font-family:system-ui,sans-serif;padding:0 18px 36px;line-height:1.6;color:#202b37}
+ h1{font-size:clamp(1.5rem,3.5vw,2rem);line-height:1.25;margin-bottom:.5rem}
+ h2{font-size:1.18rem;line-height:1.4;border:0;margin:32px 0 12px}
+ .note{font-size:.94rem;background:#f1f6f6;border-left:3px solid #367972;color:#304548;padding:12px 16px;margin:12px 0}
+ .chartbox{min-width:min(420px,100%)} .row{margin-top:16px}
+ table{font-variant-numeric:tabular-nums} th{background:#e9f1f2}
+ th,td{padding:7px 9px;border-color:#dce3e6} a{color:#155d67}
+ @media(max-width:760px){table{display:block;overflow-x:auto} .chartbox{flex:1 1 100%}}
 </style>
 </head>
 <body>
-<h1>PnL and volatility side by side, per strategy (backtest, net of costs)</h1>
-<div class="note">Left charts: cumulative growth of $1. Right charts: rolling 12-month annualized volatility. Trade count per period is constant by design (monthly single-name ≈ 10–11 tickets/mo; cross-asset 6–8/mo), so volatility — not trade count — is the informative series. 2021–25 flattered all short-vol; judge on 2016–20.</div>
+<h1>Returns and risk over time</h1>
+<a href="STRATEGY_TABLES_DISPLAY.html">See the yearly results and execution assumptions</a>
+<div class="note">Each pair of charts shows the growth of $1 after modeled costs and the annualized volatility of the previous 12 months. Trade counts stay fairly steady at 10–11 single-stock trades or 6–8 ETF trades per month. Compare the volatility spikes in 2016–20 with the calmer conditions of 2021–25.</div>
 
-<h2>1 · Monthly single-name VRP book (top-10% VRP, de-risk 0.5×) — mid vs bid execution</h2>
+<h2>Monthly stock options at the midpoint and the bid</h2>
+<p>The simulation selects the top 10% by variance risk premium and halves exposure when the risk filter triggers.</p>
 <div class="row"><div class="chartbox"><canvas id="c1a"></canvas></div><div class="chartbox"><canvas id="c1b"></canvas></div></div>
 
-<h2>2 · Cross-asset ETF book (7 sleeves, 10%-vol target = ~6–7× levered)</h2>
+<h2>Seven ETFs at a 10% volatility target</h2>
 <div class="row"><div class="chartbox"><canvas id="c2a"></canvas></div><div class="chartbox"><canvas id="c2b"></canvas></div></div>
-<div class="note">Unlevered version: divide returns by the leverage multiple — same shape, same Sharpe, vol ~1.5% instead of 10% (see STRATEGY_TABLES_DISPLAY.html for the with/without-leverage table). Feb–Mar 2020 and late-2018 are the co-crash months where the 0.05 average correlation temporarily fails — visible as the vol spikes.</div>
+<div class="note">The unlevered portfolio had about 1.5% volatility. Reaching 10% required roughly six to seven times the exposure. The positions had low average correlation (0.05), yet losses coincided in late 2018 and February–March 2020.</div>
 
-<h2>3 · Index variance leg & weekly single-name book</h2>
-<div class="note">The index P−Q leg's series (1995–2026) is in per-unit-variance-notional units, and the weekly book's monthly series lives in the GBC_data results parquets — both need a processing pass to convert to %-on-capital; charts to be added on the next sandbox session. The static dashboards pq_results_dashboard.png and pq_live_equity.png in this folder cover the index leg meanwhile.</div>
+<h2>Why two series are missing</h2>
+<div class="note">The 1995–2026 index series reports gains per unit of variance exposure. The weekly stock strategy uses a separate monthly data file. Neither series has been converted to the return on capital shown above.</div>
 
 <script>
 const YM=["2016-01","2016-02","2016-03","2016-04","2016-05","2016-06","2016-07","2016-08","2016-09","2016-10","2016-11","2016-12","2017-01","2017-02","2017-03","2017-04","2017-05","2017-06","2017-07","2017-08","2017-09","2017-10","2017-11","2017-12","2018-01","2018-02","2018-03","2018-04","2018-05","2018-06","2018-07","2018-08","2018-09","2018-10","2018-11","2018-12","2019-01","2019-02","2019-03","2019-04","2019-05","2019-06","2019-07","2019-08","2019-09","2019-10","2019-11","2019-12","2020-01","2020-02","2020-03","2020-04","2020-05","2020-06","2020-07","2020-08","2020-09","2020-10","2020-11","2020-12","2021-01","2021-02","2021-03","2021-04","2021-05","2021-06","2021-07","2021-08","2021-09","2021-10","2021-11","2021-12","2022-01","2022-02","2022-03","2022-04","2022-05","2022-06","2022-07","2022-08","2022-09","2022-10","2022-11","2022-12","2023-01","2023-02","2023-03","2023-04","2023-05","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12","2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12","2025-01","2025-02","2025-03","2025-04","2025-05","2025-06","2025-07","2025-08"];
